@@ -3,6 +3,17 @@ name: GitHub Releases to Discord
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: Release title
+        required: true
+      release_body:
+        description: Release body
+        required: true
+      release_html_url:
+        description: Release URL
+        required: true
 
 jobs:
   github-releases-to-discord:
@@ -19,3 +30,6 @@ jobs:
           avatar_url: "https://cdn.discordapp.com/avatars/487431320314576937/bd64361e4ba6313d561d54e78c9e7171.png"
           footer_title: "Changelog"
           reduce_headings: true
+          release_name: ${{ github.event.release.name || inputs.release_name }}
+          release_body: ${{ github.event.release.body || inputs.release_body }}
+          release_html_url: ${{ github.event.release.html_url || inputs.release_html_url }}
