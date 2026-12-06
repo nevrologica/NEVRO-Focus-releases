@@ -28,7 +28,6 @@ jobs:
           color: "2105893"
           username: "Release Changelog"
           avatar_url: "https://cdn.discordapp.com/avatars/487431320314576937/bd64361e4ba6313d561d54e78c9e7171.png"
-          footer_title: "Changelog"
           reduce_headings: true
           release_name: ${{ github.event.release.name || inputs.release_name }}
           release_body: ${{ github.event.release.body || inputs.release_body }}
