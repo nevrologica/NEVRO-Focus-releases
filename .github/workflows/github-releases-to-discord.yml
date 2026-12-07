@@ -53,10 +53,7 @@ jobs:
               "repos/${GITHUB_REPOSITORY}/releases/tags/${debug_tag}" \
               --jq '.name' 2>/dev/null || true)
             if [ -n "$debug_name" ]; then
-              body="${body}
-
-              **${debug_name}**
-              [View debug release](${debug_url})"
+              body="${body}"$'\n\n'"**${debug_name}**"$'\n'"[View debug release](${debug_url})"
             fi
           fi
           {
