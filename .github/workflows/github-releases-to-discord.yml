@@ -55,8 +55,8 @@ jobs:
             if [ -n "$debug_name" ]; then
               body="${body}
 
-**${debug_name}**
-[View debug release](${debug_url})"
+              **${debug_name}**
+              [View debug release](${debug_url})"
             fi
           fi
           {
