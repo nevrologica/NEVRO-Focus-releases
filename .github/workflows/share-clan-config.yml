@@ -1,0 +1,40 @@
+name: Share Clan Config
+
+on:
+  workflow_dispatch:
+    inputs:
+      player_name:
+        description: Player nickname for the Discord message
+        required: true
+      config_b64:
+        description: Base64-encoded config.json
+        required: true
+
+jobs:
+  share:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Decode config
+        run: |
+          printf '%s' '${{ inputs.config_b64 }}' | base64 -d > config.json
+          test -s config.json
+      - name: Post to Discord
+        env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          PLAYER_NAME: ${{ inputs.player_name }}
+        run: |
+          test -n "$WEBHOOK_URL"
+          payload=$(jq -cn --arg content "NEVRO Focus config for ${PLAYER_NAME}" \
+            '{content: $content, username: "NEVRO Focus"}')
+          curl --fail --silent --show-error \
+            -F "payload_json=${payload}" \
+            -F "file=@config.json;type=application/json;filename=config.json" \
+            "${WEBHOOK_URL}?wait=true" > response.json
+          link=$(jq -r '.attachments[0].url // empty' response.json)
+          if [ -z "$link" ]; then
+            cat response.json
+            exit 1
+          fi
+          echo "Discord attachment: $link"
+          echo "### Discord attachment" >> "$GITHUB_STEP_SUMMARY"
+          echo "$link" >> "$GITHUB_STEP_SUMMARY"
