@@ -14,6 +14,9 @@ on:
       release_html_url:
         description: Release URL
         required: true
+      release_tag:
+        description: Release tag (for test dispatch)
+        required: false
 
 jobs:
   github-releases-to-discord:
@@ -35,6 +38,32 @@ jobs:
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Include debug release in stable post
+        id: payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          RELEASE_BODY: ${{ github.event.release.body || inputs.release_body }}
+        run: |
+          body="$RELEASE_BODY"
+          if [ -n "$RELEASE_TAG" ] && [[ "$RELEASE_TAG" != *-debug ]]; then
+            debug_tag="${RELEASE_TAG}-debug"
+            debug_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${debug_tag}"
+            debug_name=$(gh api \
+              "repos/${GITHUB_REPOSITORY}/releases/tags/${debug_tag}" \
+              --jq '.name' 2>/dev/null || true)
+            if [ -n "$debug_name" ]; then
+              body="${body}
+
+**${debug_name}**
+[View debug release](${debug_url})"
+            fi
+          fi
+          {
+            echo "body<<EOF_BODY"
+            printf '%s\n' "$body"
+            echo "EOF_BODY"
+          } >> "$GITHUB_OUTPUT"
       - name: GitHub Releases to Discord
         if: steps.stable.outputs.skip != 'true'
         uses: SethCohen/github-releases-to-discord@v1
@@ -43,7 +72,8 @@ jobs:
           color: "2105893"
           username: "NEVRO Focus"
           avatar_url: "https://cdn.discordapp.com/avatars/487431320314576937/bd64361e4ba6313d561d54e78c9e7171.png"
+          content: ""
           reduce_headings: true
           release_name: ${{ github.event.release.name || inputs.release_name }}
-          release_body: ${{ github.event.release.body || inputs.release_body }}
+          release_body: ${{ steps.payload.outputs.body }}
           release_html_url: ${{ github.event.release.html_url || inputs.release_html_url }}
