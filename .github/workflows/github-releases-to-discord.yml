@@ -1,21 +1,22 @@
 name: GitHub Releases to Discord
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       release_name:
-        description: Release title
+        description: Stable release title
         required: true
       release_body:
-        description: Release body
+        description: Stable release body
         required: true
       release_html_url:
-        description: Release URL
+        description: Stable release URL
         required: true
-      release_tag:
-        description: Release tag (for test dispatch)
+      debug_name:
+        description: Debug release title (optional)
+        required: false
+      debug_url:
+        description: Debug release URL (optional)
         required: false
 
 jobs:
@@ -23,46 +24,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
-      - name: Check for matching stable release
-        id: stable
-        if: github.event_name == 'release' && github.event.release.prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="${{ github.event.release.tag_name }}"
-          base="${tag%-debug}"
-          if gh api "repos/${{ github.repository }}/releases/tags/${base}" >/dev/null 2>&1; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Stable ${base} exists; debug notification skipped."
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Include debug release in stable post
+        uses: actions/checkout@v4
+      - name: Build Discord body
         id: payload
         env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
-          RELEASE_BODY: ${{ github.event.release.body || inputs.release_body }}
+          RELEASE_BODY: ${{ inputs.release_body }}
+          DEBUG_NAME: ${{ inputs.debug_name }}
+          DEBUG_URL: ${{ inputs.debug_url }}
         run: |
           body="$RELEASE_BODY"
-          if [ -n "$RELEASE_TAG" ] && [[ "$RELEASE_TAG" != *-debug ]]; then
-            debug_tag="${RELEASE_TAG}-debug"
-            debug_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${debug_tag}"
-            debug_name=""
-            for attempt in $(seq 1 18); do
-              debug_name=$(gh api \
-                "repos/${GITHUB_REPOSITORY}/releases/tags/${debug_tag}" \
-                --jq '.name' 2>/dev/null || true)
-              if [ -n "$debug_name" ]; then
-                break
-              fi
-              echo "Waiting for ${debug_tag} (${attempt}/18)..."
-              sleep 10
-            done
-            if [ -n "$debug_name" ]; then
-              body="${body}"$'\n\n'"**${debug_name}**"$'\n'"[View debug release](${debug_url})"
-            fi
+          if [ -n "$DEBUG_NAME" ] && [ -n "$DEBUG_URL" ]; then
+            body="${body}"$'\n\n'"**${DEBUG_NAME}**"$'\n'"[View debug release](${DEBUG_URL})"
           fi
           {
             echo "body<<EOF_BODY"
@@ -70,7 +42,6 @@ jobs:
             echo "EOF_BODY"
           } >> "$GITHUB_OUTPUT"
       - name: GitHub Releases to Discord
-        if: steps.stable.outputs.skip != 'true'
         uses: SethCohen/github-releases-to-discord@v1
         with:
           webhook_url: ${{ secrets.WEBHOOK_URL }}
@@ -79,6 +50,6 @@ jobs:
           avatar_url: "https://cdn.discordapp.com/avatars/487431320314576937/bd64361e4ba6313d561d54e78c9e7171.png"
           content: ""
           reduce_headings: true
-          release_name: ${{ github.event.release.name || inputs.release_name }}
+          release_name: ${{ inputs.release_name }}
           release_body: ${{ steps.payload.outputs.body }}
-          release_html_url: ${{ github.event.release.html_url || inputs.release_html_url }}
+          release_html_url: ${{ inputs.release_html_url }}
